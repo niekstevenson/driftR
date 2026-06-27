@@ -1,0 +1,10 @@
+^WienR$
+^fddm$
+^\\.DS_Store$
+^[.][.]Rcheck$
+^driftR[.]Rcheck$
+^src/symbols[.]rds$
+^src/.*[.](o|so|dll|dylib)$
+^.*\\.Rproj$
+^driftR_.*[.]tar[.]gz$
+^\.Rproj\.user$

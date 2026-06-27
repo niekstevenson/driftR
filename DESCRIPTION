@@ -1,0 +1,17 @@
+Package: driftR
+Type: Package
+Title: Diffusion Decision Model Density
+Version: 0.0.1
+Authors@R: person("Nick", "Stevenson", role = c("aut", "cre"),
+                  email = "nstevenson@example.com")
+Author: Nick Stevenson [aut, cre]
+Maintainer: Nick Stevenson <nstevenson@example.com>
+Description: Minimal density evaluation for the diffusion decision model.
+License: GPL-3
+Encoding: UTF-8
+Imports:
+    Rcpp
+LinkingTo:
+    Rcpp
+SystemRequirements: C++17
+NeedsCompilation: yes

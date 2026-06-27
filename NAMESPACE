@@ -1,0 +1,3 @@
+useDynLib(driftR, .registration = TRUE)
+importFrom(Rcpp, evalCpp)
+export(ddm_likelihood)
