@@ -1,3 +1,5 @@
-useDynLib(driftR, .registration = TRUE)
+useDynLib(rogR, .registration = TRUE)
 importFrom(Rcpp, evalCpp)
 export(ddm_likelihood)
+export(ddm_gradient)
+export(ddm_simulate)

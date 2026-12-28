@@ -1,0 +1,6 @@
+url: https://niekstevenson.github.io/driftR/
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#00665e"
+    link-color: "#00665e"

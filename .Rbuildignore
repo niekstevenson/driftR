@@ -1,10 +1,6 @@
-^WienR$
-^fddm$
-^\\.DS_Store$
-^[.][.]Rcheck$
-^driftR[.]Rcheck$
-^src/symbols[.]rds$
-^src/.*[.](o|so|dll|dylib)$
-^.*\\.Rproj$
-^driftR_.*[.]tar[.]gz$
-^\.Rproj\.user$
+^(WienR|fddm|docs|[.]github)$
+^_pkgdown[.]yml$
+^.*[.]Rproj$
+^[.]Rproj[.]user$
+^rogR[.]Rcheck$
+^rogR_.*[.]tar[.]gz$

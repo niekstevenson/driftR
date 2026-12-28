@@ -7,3 +7,10 @@ src/*.so
 src/*.dll
 fddm/
 WienR/
+.DS_Store
+/docs/
+/inst/doc/
+/doc/
+/Meta/
+/rogR.Rcheck/
+/rogR_*.tar.gz

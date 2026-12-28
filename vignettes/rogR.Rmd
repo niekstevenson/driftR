@@ -1,0 +1,202 @@
+---
+title: "Response times and choices with rogR"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Response times and choices with rogR}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+A participant sees a cloud of moving dots and chooses left or right.
+Code left as the lower boundary and right as the upper boundary.
+A positive drift rate (`v`) favours a right response.
+
+```{r}
+library(rogR)
+
+rt <- c(.41, .60, .52, .78)
+choice <- c("upper", "lower", "upper", "upper")
+ddm_likelihood(rt, choice, a = 1.4, v = .8, t0 = .2, z = .5, log = TRUE)
+```
+
+Each number is the log density of observing **both** the time and the
+choice. Here the boundaries are `a = 1.4` units apart, the starting point
+is halfway between them and non-decision time is 200 ms.
+
+```{r, echo=FALSE, fig.width=6, fig.height=3.1, fig.alt="The upper response has more probability at every time than the lower response."}
+time <- seq(.2, 1.8, length.out = 300)
+density <- function(side) ddm_likelihood(time, side, 1.4, .8, .2, .5)
+cols <- c("#00665e", "#b65127")
+par(mar = c(4, 4, .5, .5))
+matplot(time, cbind(density("upper"), density("lower")), type = "l",
+        col = cols, lty = 1:2, lwd = 2, bty = "l",
+        xlab = "Response time (s)", ylab = "Joint density")
+legend("topright", c("Upper", "Lower"), col = cols, lty = 1:2, lwd = 2, bty = "n")
+```
+
+## Across-trial variability
+
+Suppose drift rates have a normal distribution with standard deviation
+`sv = .5`. Starting points vary uniformly from .35 to .55 of the boundary
+separation (`z = .45`, `sz = .2`), and non-decision times from .2 to .3
+seconds (`t0 = .2`, `st0 = .1`). Set any of `sv`, `sz` or `st0` to
+zero to hold that quantity constant.
+
+```{r}
+result <- ddm_gradient(rt, choice, a = 1.4, v = .8, t0 = .2, z = .45,
+                       sv = .5, sz = .2, st0 = .1)
+sum(result$log_likelihood)
+colSums(result$gradient)
+```
+
+The sums give the log likelihood and its gradient for an optimizer when
+all trials share the same parameters. If drift differs by condition, pass
+one `v` per trial and sum the `v` column separately for each condition.
+
+## Simulate trials
+
+On half the trials the dots move predominantly left and on the other
+half they move right. Pass a vector for the parameter that changes.
+
+```{r}
+set.seed(42)
+v <- rep(c(-.8, .8), each = 500)
+x <- ddm_simulate(length(v), a = 1.4, v = v, t0 = .2, z = .5,
+                  sv = .5, sz = .2, st0 = .1)
+head(x)
+tapply(x$response == 2, v, mean)
+```
+
+The simulator returns complete trials. Use the same parameter vectors
+to evaluate the simulated data.
+
+```{r}
+sum(ddm_likelihood(x$rt, x$response, 1.4, v, .2, .5, .5, .2, .1, log = TRUE))
+```
+
+The simulator draws a candidate boundary and the time it would take to
+reach it in isolation. Some paths would have hit the other boundary
+earlier. A rejection step removes those paths while keeping the trial's
+drift and starting point fixed. This avoids choosing a simulation time step.
+
+## Incomplete observations
+
+Suppose the experiment excluded times below 250 ms. On trial two the
+choice was lost, and on trial three the participant missed an 800 ms
+deadline.
+
+```{r}
+ddm_likelihood(c(.41, .52, NA), c("upper", NA, NA),
+               a = 1.4, v = .8, t0 = .2, z = .5,
+               LT = .25, UC = .8, missingness = c(NA, NA, 2))
+```
+
+`LT` conditions all three contributions on surviving the exclusion.
+Trial two sums the two response densities. Trial three contributes the
+probability of a response after the deadline. The same arguments work
+with `ddm_gradient()`.
+
+## Speed and agreement with WienR
+
+### Likelihoods and gradients
+
+The comparison uses 128 observations, all three sources of variability
+and one thread. Both packages use a tolerance setting of `1e-6`.
+The settings control different approximations, so we also compare the
+numerical results. WienR calls the relative starting point `w` and returns
+density derivatives. Dividing by the density gives log derivatives.
+
+```{r}
+rt <- seq(.36, 1.2, length.out = 128)
+response <- rep(1:2, 64)
+
+rog <- function(gradient = FALSE) {
+  if (gradient) {
+    ddm_gradient(rt, response, 1.4, .8, .2, .45, .5, .2, .1,
+                 quad_rel_tol = 1e-6)
+  } else {
+    ddm_likelihood(rt, response, 1.4, .8, .2, .45, .5, .2, .1,
+                   log = TRUE, quad_rel_tol = 1e-6)
+  }
+}
+
+wien <- function(gradient = FALSE) {
+  p <- WienR::WienerPDF(rt, response, 1.4, .8, .45, .2, .5, .2, .1,
+                        precision = 1e-6)
+  if (!gradient) return(p$logvalue)
+  d <- WienR::gradWienerPDF(rt, response, 1.4, .8, .45, .2, .5, .2, .1,
+                            precision = 1e-6)
+  cols <- c("da", "dv", "dt0", "dw", "dsv", "dsw", "dst0")
+  list(log_likelihood = p$logvalue, gradient = as.matrix(d$deriv[cols]) / p$value)
+}
+
+if (requireNamespace("WienR", quietly = TRUE)) {
+  x <- rog(TRUE)
+  y <- wien(TRUE)
+  c(log_likelihood = max(abs(x$log_likelihood - y$log_likelihood)),
+    gradient = max(abs(x$gradient - y$gradient)))
+}
+```
+
+The largest absolute differences were 1.8e-6 for a log likelihood and
+1.4e-5 for a derivative. The table gives median milliseconds per call
+across five batches on an Apple M4 Pro with R 4.5.1, rogR 0.1.0 and
+WienR 0.3-17.
+
+| Output | rogR | WienR |
+|:-------|-----:|------:|
+| Log likelihood | 0.043 | 0.820 |
+| Log likelihood and gradient | 0.065 | 12.700 |
+
+### Simulation
+
+Here we time complete R calls, including allocation of the output. We
+compare WienR's default adaptive rejection sampler (ARS) and its rejection
+sampler (RS) with `ddm_simulate()`. The three left columns specify which
+parameters vary across trials. Times for 16 trials are in microseconds
+and times for 100,000 trials are in milliseconds.
+
+| sv | sz | st0 | rogR (µs) | ARS (µs) | RS (µs) | rogR (ms) | ARS (ms) | RS (ms) |
+|---:|---:|----:|----------:|---------:|--------:|----------:|---------:|--------:|
+| 0  | 0  | 0  | 2.20 |  36 | 52 | 4.875 | 64 | 234 |
+| .5 | 0  | 0  | 2.55 |  52 | 54 | 6.875 | 65 | 246 |
+| 0  | .2 | 0  | 2.30 | 208 | 50 | 5.625 | 68 | 224 |
+| .5 | .2 | 0  | 2.55 | 656 | 52 | 7.000 | 69 | 238 |
+| 0  | 0  | .1 | 2.30 |  36 | 52 | 5.125 | 71 | 237 |
+| .5 | 0  | .1 | 2.60 |  52 | 52 | 7.125 | 72 | 247 |
+| 0  | .2 | .1 | 2.40 | 208 | 50 | 6.000 | 74 | 226 |
+| .5 | .2 | .1 | 2.60 | 656 | 52 | 7.375 | 76 | 240 |
+
+### Reproduce the timings
+
+Install WienR to repeat the timings. Each batch contains more repetitions
+of the faster calls to reduce the effect of clock resolution.
+
+```{r, eval=FALSE}
+ms <- function(f, n) {
+  f()
+  elapsed <- replicate(5, system.time(for (i in seq_len(n)) f(),
+                                      gcFirst = FALSE)["elapsed"])
+  1000 * median(elapsed) / n
+}
+rbind(log_likelihood = c(rogR = ms(rog, 5000), WienR = ms(wien, 250)),
+      with_gradient = c(rogR = ms(function() rog(TRUE), 3000),
+                        WienR = ms(function() wien(TRUE), 20)))
+
+set.seed(2026)
+settings <- expand.grid(sv = c(0, .5), sz = c(0, .2), st0 = c(0, .1))
+simulate_batch <- function(n, sv, sz, st0) {
+  rog <- function() ddm_simulate(n, 1.4, .8, .2, .45, sv, sz, st0)
+  wien <- function(method) {
+    WienR::sampWiener(n, 1.4, .8, .45, .2, sv, sz, st0, method = method)
+  }
+  c(rogR = ms(rog, if (n == 16) 20000 else 8),
+    ars  = ms(function() wien("ars"), if (n == 16) 250 else 1),
+    rs   = ms(function() wien("rs"), if (n == 16) 500 else 1))
+}
+for (n in c(16, 100000)) {
+  timing <- with(settings, mapply(simulate_batch, n, sv, sz, st0))
+  if (n == 16) timing <- timing * 1000
+  print(cbind(settings, t(timing)))
+}
+```

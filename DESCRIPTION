@@ -1,17 +1,21 @@
-Package: driftR
-Type: Package
-Title: Diffusion Decision Model Density
-Version: 0.0.1
-Authors@R: person("Nick", "Stevenson", role = c("aut", "cre"),
-                  email = "nstevenson@example.com")
-Author: Nick Stevenson [aut, cre]
-Maintainer: Nick Stevenson <nstevenson@example.com>
-Description: Minimal density evaluation for the diffusion decision model.
+Package: rogR
+Title: Drift Diffusion Simulation, Likelihoods and Gradients
+Version: 0.1.0
+Authors@R: person("Niek", "Stevenson", email = "niek.stevenson@gmail.com",
+    role = c("aut", "cre"), comment = c(ORCID = "0000-0003-3206-7544"))
+Description: Simulates response times and choices and computes their
+    likelihoods and gradients under the drift diffusion model
+    of Ratcliff and McKoon (2008)
+    <doi:10.1162/neco.2008.12-06-420>. Supports variability across trials
+    in drift rate, starting point and non-decision time, as well as missing
+    choices, censoring and truncation. The package is named after Roger Ratcliff.
 License: GPL-3
+URL: https://niekstevenson.github.io/driftR/,
+    https://github.com/niekstevenson/driftR
+BugReports: https://github.com/niekstevenson/driftR/issues
 Encoding: UTF-8
-Imports:
-    Rcpp
-LinkingTo:
-    Rcpp
+Imports: Rcpp
+LinkingTo: Rcpp
+Suggests: knitr, rmarkdown, WienR
+VignetteBuilder: knitr
 SystemRequirements: C++17
-NeedsCompilation: yes
