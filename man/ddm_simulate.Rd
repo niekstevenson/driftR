@@ -37,6 +37,15 @@ the one-boundary density gives the probability of accepting the pair.
 On rejection the simulator proposes another pair for the same trial.
 At most two proposals are needed on average, including at zero drift.
 }
+\section{C++ interface}{
+Include \code{<rogR/simulate.h>} with \code{LinkingTo: rogR}. On the main
+R thread, create a \code{rogr::Simulator} within an R RNG scope. For each
+trial call \code{sim.prepare(a, v, z, sv, sz)}, then
+\code{double rt = sim.draw(response, t0, st0)}, where \code{response} is an
+\code{int} receiving 1 or 2. Supply valid parameters. With fixed drift and
+starting point (\code{sv = sz = 0}), prepare once per distinct set of
+\code{a}, \code{v} and \code{z} and draw repeatedly.
+}
 \references{
 Michael, J. R., Schucany, W. R. and Haas, R. W. (1976).
 Generating random variates using transformations with multiple roots.

@@ -84,7 +84,9 @@ C++17 callers can include \code{<rogR/ddm.h>} with \code{LinkingTo: rogR}.
 \code{rogr::log_density(rt, response, a, v, t0, z, sv, sz, st0, score)}
 returns one log density. Include \code{<rogR/interval.h>} for
 \code{rogr::log_interval(lower, upper, response, a, v, t0, z, sv, sz, st0, score)},
-which returns a log probability. Both functions take valid inputs and
+which returns a log probability. For either tail use
+\code{rogr::log_tails(lt, lc, uc, ut, response, a, v, t0, z, sv, sz, st0, score)}
+with \code{lt <= lc <= uc <= ut}. All three functions take valid inputs and
 use response codes 1 for lower, 2 for upper and 0 for either. Pass a
 pointer to seven doubles for the log derivatives or omit \code{score}.
 For truncation, subtract the log probability and derivatives of the

@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <unordered_map>
 #include <rogR/interval.h>
-#include "simulate.h"
+#include <rogR/simulate.h>
 
 namespace {
 
@@ -228,26 +228,19 @@ extern "C" SEXP rogR_simulate(SEXP n_, SEXP a, SEXP v, SEXP t0, SEXP z, SEXP sv,
   Rcpp::NumericVector rt = Rcpp::no_init(n);
   Rcpp::IntegerVector response = Rcpp::no_init(n);
   Rcpp::RNGScope rng;
-  rogr::detail::Normals normals;
+  rogr::Simulator simulator;
   const bool shared = !(boundary.stride || drift.stride || shift.stride || start.stride ||
                         sd.stride || range.stride || width.stride);
   const bool fixed = !boundary.stride && !drift.stride && !start.stride &&
                      !sd.stride && !range.stride && !sd[0] && !range[0];
-  rogr::detail::ExitProposal proposal{};
   for (int i = 0; i < n; i++) {
     if ((i & 8191) == 0) Rcpp::checkUserInterrupt();
     double A = boundary[i], V = drift[i], T = shift[i], Z = start[i], S = sd[i],
            W = range[i], H = width[i];
     if ((!shared || i == 0) && !valid_parameters(A, V, T, Z, S, W, H))
       Rcpp::stop("missing simulation parameter");
-    if (!fixed || i == 0) {
-      if (S) V += S * normals.next();
-      if (W) Z += W * (unif_rand() - .5);
-      if (!std::isfinite(A * V)) Rcpp::stop("scaled drift is too large");
-      proposal = rogr::detail::ExitProposal(Z, A * V);
-    }
-    if (H) T += H * unif_rand();
-    rt[i] = T + A * A * proposal.sample(response[i], normals);
+    if (!fixed || i == 0) simulator.prepare(A, V, Z, S, W);
+    rt[i] = simulator.draw(response[i], T, H);
   }
   auto rows = Rcpp::List::create(Rcpp::Named("rt") = rt, Rcpp::Named("response") = response);
   rows.attr("class") = "data.frame";

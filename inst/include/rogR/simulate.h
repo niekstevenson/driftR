@@ -1,6 +1,7 @@
 #pragma once
 #include <R_ext/Random.h>
-#include <rogR/wiener.h>
+#include "wiener.h"
+#include <stdexcept>
 
 namespace rogr::detail {
 
@@ -84,3 +85,27 @@ struct ExitProposal {
   }
 };
 } // namespace rogr::detail
+
+namespace rogr {
+// Keep one simulator per R RNG scope. The proposal can be reused across trials
+// with the same boundary, drift and starting point and no variability in v or z.
+class Simulator {
+  detail::Normals normals;
+  detail::ExitProposal proposal{};
+  double scale = 0;
+
+public:
+  void prepare(double a, double v, double z, double sv = 0, double sz = 0) {
+    if (sv) v += sv * normals.next();
+    if (sz) z += sz * (unif_rand() - .5);
+    if (!std::isfinite(a * v)) throw std::overflow_error("scaled drift is too large");
+    proposal = detail::ExitProposal(z, a * v);
+    scale = a * a;
+  }
+
+  double draw(int &response, double t0, double st0 = 0) {
+    if (st0) t0 += st0 * unif_rand();
+    return t0 + scale * proposal.sample(response, normals);
+  }
+};
+} // namespace rogr

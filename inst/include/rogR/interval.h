@@ -176,4 +176,18 @@ inline double log_interval(double lower, double upper, int response, double a, d
   return fn(lower, upper, response, a, v, t0, z, sv, sz, st0, 26.72326583694641, {1e-3}, score,
             1);
 }
+
+// Either tail of the retained interval. Use lt == lc or uc == ut to omit a tail.
+inline double log_tails(double lt, double lc, double uc, double ut, int response, double a,
+                        double v, double t0, double z, double sv = 0, double sz = 0,
+                        double st0 = 0, double *score = nullptr) {
+  if (lc == uc) return log_interval(lt, ut, response, a, v, t0, z, sv, sz, st0, score);
+  if (lt == lc) return log_interval(uc, ut, response, a, v, t0, z, sv, sz, st0, score);
+  double p = log_interval(lt, lc, response, a, v, t0, z, sv, sz, st0, score);
+  if (uc == ut) return p;
+  double g[7];
+  double q = log_interval(uc, ut, response, a, v, t0, z, sv, sz, st0, score ? g : nullptr);
+  return score ? detail::log_add<true>(p, q, score, g, 1)
+               : detail::log_add<false>(p, q, nullptr, nullptr, 1);
+}
 } // namespace rogr
