@@ -8,7 +8,9 @@ vignette: >
 ---
 
 A participant sees a cloud of moving dots and chooses left or right.
-Code left as the lower boundary and right as the upper boundary.
+In [Ratcliff's diffusion model (1978)](https://doi.org/10.1037/0033-295X.85.2.59),
+noisy evidence accumulates until it reaches one of two boundaries.
+We code left as the lower boundary and right as the upper boundary.
 A positive drift rate (`v`) favours a right response.
 
 ```{r}
@@ -34,13 +36,20 @@ matplot(time, cbind(density("upper"), density("lower")), type = "l",
 legend("topright", c("Upper", "Lower"), col = cols, lty = 1:2, lwd = 2, bty = "n")
 ```
 
-## Across-trial variability
+## Across-trial variability and gradients
 
-Suppose drift rates have a normal distribution with standard deviation
-`sv = .5`. Starting points vary uniformly from .35 to .55 of the boundary
+Following [Ratcliff and McKoon (2008)](https://doi.org/10.1162/neco.2008.12-06-420),
+we let three quantities vary across trials. Drift rates follow a normal
+distribution with standard deviation `sv = .5`. Starting points vary
+uniformly from .35 to .55 of the boundary
 separation (`z = .45`, `sz = .2`), and non-decision times from .2 to .3
 seconds (`t0 = .2`, `st0 = .1`). Set any of `sv`, `sz` or `st0` to
 zero to hold that quantity constant.
+
+The **gradient** tells us how the log likelihood changes as we vary one
+parameter at a time. `ddm_gradient()` returns each trial's log likelihood
+and a matrix of derivatives, with one row per trial and one column per
+parameter.
 
 ```{r}
 result <- ddm_gradient(rt, choice, a = 1.4, v = .8, t0 = .2, z = .45,
@@ -49,9 +58,9 @@ sum(result$log_likelihood)
 colSums(result$gradient)
 ```
 
-The sums give the log likelihood and its gradient for an optimizer when
-all trials share the same parameters. If drift differs by condition, pass
-one `v` per trial and sum the `v` column separately for each condition.
+The positive sum for `v` means that increasing drift slightly would improve
+the fit to these four trials. If drift differs by condition, pass one `v`
+per trial and sum the `v` column separately for each condition.
 
 ## Simulate trials
 
@@ -74,10 +83,12 @@ to evaluate the simulated data.
 sum(ddm_likelihood(x$rt, x$response, 1.4, v, .2, .5, .5, .2, .1, log = TRUE))
 ```
 
-The simulator draws a candidate boundary and the time it would take to
-reach it in isolation. Some paths would have hit the other boundary
-earlier. A rejection step removes those paths while keeping the trial's
-drift and starting point fixed. This avoids choosing a simulation time step.
+The simulator proposes a boundary and the time to reach it in isolation.
+For nonzero drift it draws this time from an inverse Gaussian distribution
+using the method of [Michael, Schucany and Haas (1976)](https://doi.org/10.1080/00031305.1976.10479147).
+Adapting the rejection approach of [Drugowitsch (2016)](https://doi.org/10.1038/srep20490)
+to off-centre starts, rogR accounts for paths that hit the other boundary
+first. Rejected proposals leave the trial's drift and starting point fixed.
 
 ## Incomplete observations
 
@@ -96,6 +107,18 @@ Trial two sums the two response densities. Trial three contributes the
 probability of a response after the deadline. The same arguments work
 with `ddm_gradient()`.
 
+## How rogR computes the likelihood and gradient
+
+* **Decision time.** Following [Navarro and Fuss (2009)](https://doi.org/10.1016/j.jmp.2009.02.003),
+  rogR uses an image series for short decision times and a sine series for
+  longer ones. Each needs fewer terms in its own time range.
+* **Variable drift and starting point.** For short decision times, rogR
+  can integrate over both using moments of a truncated normal distribution
+  as in [Fernandez (2026)](https://doi.org/10.2139/ssrn.7507587).
+* **Gradients.** As in [Hartmann and Klauer (2021)](https://doi.org/10.1016/j.jmp.2021.102550),
+  rogR differentiates the series term by term. It then divides each
+  derivative by the density to obtain the gradient of the log density.
+
 ## Speed and agreement with WienR
 
 ### Likelihoods and gradients
@@ -104,7 +127,7 @@ The comparison uses 128 observations, all three sources of variability
 and one thread. Both packages use a tolerance setting of `1e-6`.
 The settings control different approximations, so we also compare the
 numerical results. WienR calls the relative starting point `w` and returns
-density derivatives. Dividing by the density gives log derivatives.
+density derivatives, which we convert to log-density derivatives below.
 
 ```{r}
 rt <- seq(.36, 1.2, length.out = 128)
