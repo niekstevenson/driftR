@@ -46,8 +46,12 @@ separation (`z = .45`, `sz = .2`), and non-decision times from .2 to .3
 seconds (`t0 = .2`, `st0 = .1`). Set any of `sv`, `sz` or `st0` to
 zero to hold that quantity constant.
 
-Some optimizers and samplers can use the gradient of the log likelihood
-to fit the model more efficiently.
+rogR also calculates the gradient of the log likelihood. It tells us how
+the log likelihood changes when we adjust each parameter in turn.
+Some optimizers use this information to find the maximum in fewer steps.
+Samplers such as [Hamiltonian Monte Carlo (HMC)](https://mc-stan.org/docs/reference-manual/mcmc.html)
+combine it with the gradient of the log prior to explore the posterior
+more efficiently.
 
 ```{r}
 result <- ddm_gradient(rt, choice, a = 1.4, v = .8, t0 = .2, z = .45,
@@ -56,8 +60,9 @@ sum(result$log_likelihood)
 colSums(result$gradient)
 ```
 
-`ddm_gradient()` returns both quantities for each trial. If drift differs
-by condition, sum the `v` column separately for each condition.
+`ddm_gradient()` returns both quantities for each trial. Here the sum
+for `v` is positive, so increasing drift slightly would improve the fit.
+If drift differs by condition, sum the `v` column separately for each condition.
 
 ## Simulate trials
 
@@ -120,53 +125,74 @@ with `ddm_gradient()`.
 
 ### Likelihoods and gradients
 
-The comparison uses 128 observations, all three sources of variability
-and one thread. Both packages use a tolerance setting of `1e-6`.
-The settings control different approximations, so we also compare the
-numerical results. WienR calls the relative starting point `w` and returns
-density derivatives, which we convert to log-density derivatives below.
+We timed all eight combinations of across-trial variability on the same
+128 trials using one thread. The first two timings are for the log
+likelihood alone. The last two include its gradient.
+
+Times are median microseconds (µs) per call across five batches on an
+Apple M4 Pro with R 4.5.1, rogR 0.1.0 and WienR 0.3-17.
+
+| sv | sz | st0 | rogR | WienR | rogR + gradient | WienR + gradient |
+|---:|---:|----:|-----:|------:|----------------:|-----------------:|
+| 0  | 0  | 0  |  5.4 |  50.7 |  7.0 |   336 |
+| .5 | 0  | 0  |  5.6 |  54.7 |  7.3 |   318 |
+| 0  | .2 | 0  |  7.6 | 200.0 | 10.3 |  1760 |
+| .5 | .2 | 0  | 11.0 | 196.0 | 16.7 |  2000 |
+| 0  | 0  | .1 | 10.0 | 196.0 | 12.7 |  1880 |
+| .5 | 0  | .1 | 20.4 | 192.0 | 25.7 |  2080 |
+| 0  | .2 | .1 | 12.6 | 848.0 | 17.0 | 12520 |
+| .5 | .2 | .1 | 45.0 | 848.0 | 67.7 | 13120 |
+
+Across all eight settings, the largest absolute differences were 1.8e-6
+for a trial's log likelihood and 1.4e-5 for a derivative. We omit the
+derivative for any variability parameter fixed at zero.
+
+We used `quad_rel_tol = 1e-6` in rogR and `precision = 1e-6` in WienR.
+For a fixed starting point and variable non-decision time, we used
+WienR's default gradient precision and `n.evals = 15`. WienR calls the
+relative starting point `w` and returns density derivatives, which we
+divide by the density to obtain log-likelihood derivatives.
 
 ```{r}
+settings <- expand.grid(sv = c(0, .5), sz = c(0, .2), st0 = c(0, .1))
 rt <- seq(.36, 1.2, length.out = 128)
 response <- rep(1:2, 64)
 
-rog <- function(gradient = FALSE) {
+rog <- function(sv, sz, st0, gradient = FALSE) {
   if (gradient) {
-    ddm_gradient(rt, response, 1.4, .8, .2, .45, .5, .2, .1,
+    ddm_gradient(rt, response, 1.4, .8, .2, .45, sv, sz, st0,
                  quad_rel_tol = 1e-6)
   } else {
-    ddm_likelihood(rt, response, 1.4, .8, .2, .45, .5, .2, .1,
+    ddm_likelihood(rt, response, 1.4, .8, .2, .45, sv, sz, st0,
                    log = TRUE, quad_rel_tol = 1e-6)
   }
 }
 
-wien <- function(gradient = FALSE) {
-  p <- WienR::WienerPDF(rt, response, 1.4, .8, .45, .2, .5, .2, .1,
+wien <- function(sv, sz, st0, gradient = FALSE) {
+  p <- WienR::WienerPDF(rt, response, 1.4, .8, .45, .2, sv, sz, st0,
                         precision = 1e-6)
   if (!gradient) return(p$logvalue)
-  d <- WienR::gradWienerPDF(rt, response, 1.4, .8, .45, .2, .5, .2, .1,
-                            precision = 1e-6)
+  fixed_start <- sz == 0 && st0 > 0
+  d <- WienR::gradWienerPDF(rt, response, 1.4, .8, .45, .2, sv, sz, st0,
+                            precision = if (fixed_start) NULL else 1e-6,
+                            n.evals = if (fixed_start) 15 else 6000)
   cols <- c("da", "dv", "dt0", "dw", "dsv", "dsw", "dst0")
   list(log_likelihood = p$logvalue, gradient = as.matrix(d$deriv[cols]) / p$value)
 }
 
-if (requireNamespace("WienR", quietly = TRUE)) {
-  x <- rog(TRUE)
-  y <- wien(TRUE)
+agreement <- function(sv, sz, st0) {
+  x <- rog(sv, sz, st0, TRUE)
+  y <- wien(sv, sz, st0, TRUE)
+  keep <- c(rep(TRUE, 4), sv > 0, sz > 0, st0 > 0)
   c(log_likelihood = max(abs(x$log_likelihood - y$log_likelihood)),
-    gradient = max(abs(x$gradient - y$gradient)))
+    gradient = max(abs(x$gradient[, keep] - y$gradient[, keep])))
+}
+
+if (requireNamespace("WienR", quietly = TRUE)) {
+  errors <- with(settings, mapply(agreement, sv, sz, st0))
+  apply(errors, 1, max)
 }
 ```
-
-The largest absolute differences were 1.8e-6 for a log likelihood and
-1.4e-5 for a derivative. The table gives median milliseconds per call
-across five batches on an Apple M4 Pro with R 4.5.1, rogR 0.1.0 and
-WienR 0.3-17.
-
-| Output | rogR | WienR |
-|:-------|-----:|------:|
-| Log likelihood | 0.043 | 0.820 |
-| Log likelihood and gradient | 0.065 | 12.700 |
 
 ### Simulation
 
@@ -199,12 +225,18 @@ ms <- function(f, n) {
                                       gcFirst = FALSE)["elapsed"])
   1000 * median(elapsed) / n
 }
-rbind(log_likelihood = c(rogR = ms(rog, 5000), WienR = ms(wien, 250)),
-      with_gradient = c(rogR = ms(function() rog(TRUE), 3000),
-                        WienR = ms(function() wien(TRUE), 20)))
+
+likelihood_batch <- function(sv, sz, st0) {
+  simple <- sz == 0 && st0 == 0
+  c(rogR = ms(function() rog(sv, sz, st0), 5000),
+    WienR = ms(function() wien(sv, sz, st0), if (simple) 1500 else 250),
+    rogR_grad = ms(function() rog(sv, sz, st0, TRUE), 3000),
+    WienR_grad = ms(function() wien(sv, sz, st0, TRUE), if (simple) 500 else 25))
+}
+timing <- with(settings, mapply(likelihood_batch, sv, sz, st0))
+print(cbind(settings, 1000 * t(timing)))
 
 set.seed(2026)
-settings <- expand.grid(sv = c(0, .5), sz = c(0, .2), st0 = c(0, .1))
 simulate_batch <- function(n, sv, sz, st0) {
   rog <- function() ddm_simulate(n, 1.4, .8, .2, .45, sv, sz, st0)
   wien <- function(method) {
