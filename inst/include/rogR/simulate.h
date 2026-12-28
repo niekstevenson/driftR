@@ -1,5 +1,4 @@
 #pragma once
-#include <R_ext/Random.h>
 #include "wiener.h"
 #include <stdexcept>
 
@@ -7,8 +6,7 @@ namespace rogr::detail {
 
 // Conditional on a one-sided hit at time t, drift cancels in the ratio
 // of two-sided to one-sided densities. Distances are in unit boundaries.
-inline bool first_hit(double d, double t) {
-  const double u = unif_rand();
+inline bool first_hit(double d, double t, double u) {
   if (t >= 1) {
     // At long times the image terms cancel. Use the sine series instead.
     // sin(pi*d) <= pi*d. At t = 1 the ratio is below 0.30,
@@ -34,15 +32,16 @@ inline bool first_hit(double d, double t) {
 struct Normals {
   double spare = 0;
   bool ready = false;
-  double next() {
+  template<class Uniform>
+  double next(Uniform& uniform) {
     if (ready) {
       ready = false;
       return spare;
     }
     double x, y, r;
     do {
-      x = 2 * unif_rand() - 1;
-      y = 2 * unif_rand() - 1;
+      x = 2 * uniform() - 1;
+      y = 2 * uniform() - 1;
       r = x * x + y * y;
     } while (r >= 1 || r == 0);
     double f = std::sqrt(-2 * std::log(r) / r);
@@ -54,10 +53,11 @@ struct Normals {
 
 // One-sided hitting time given a hit. Sample the reciprocal to avoid
 // cancellation in the inverse Gaussian root, also covering zero drift.
-inline double hit_time(double d, double drift, double y) {
+template<class Uniform>
+inline double hit_time(double d, double drift, double y, Uniform& uniform) {
   double b = d * drift;
   double r = b + .5 * y + std::sqrt(y * (b + .25 * y));
-  if (b == 0 || unif_rand() * (r + b) < r) return d * d / r;
+  if (b == 0 || uniform() * (r + b) < r) return d * d / r;
   return r / (drift * drift);
 }
 
@@ -71,13 +71,14 @@ struct ExitProposal {
     p_upper = (b < 0 ? away : 1.) / (1 + away);
   }
 
-  double sample(int &response, Normals &normals) const {
+  template<class Uniform>
+  double sample(int &response, Normals &normals, Uniform& uniform) const {
     for (;;) {
-      bool upper = unif_rand() < p_upper;
+      bool upper = uniform() < p_upper;
       double d = upper ? 1 - z : z;
-      double z0 = normals.next();
-      double t = hit_time(d, drift, z0 * z0);
-      if (first_hit(d, t)) {
+      double z0 = normals.next(uniform);
+      double t = hit_time(d, drift, z0 * z0, uniform);
+      if (first_hit(d, t, uniform())) {
         response = upper ? 2 : 1;
         return t;
       }
@@ -87,7 +88,7 @@ struct ExitProposal {
 } // namespace rogr::detail
 
 namespace rogr {
-// Keep one simulator per R RNG scope. The proposal can be reused across trials
+// Keep one simulator per random stream. The proposal can be reused across trials
 // with the same boundary, drift and starting point and no variability in v or z.
 class Simulator {
   detail::Normals normals;
@@ -95,17 +96,19 @@ class Simulator {
   double scale = 0;
 
 public:
-  void prepare(double a, double v, double z, double sv = 0, double sz = 0) {
-    if (sv) v += sv * normals.next();
-    if (sz) z += sz * (unif_rand() - .5);
+  template<class Uniform>
+  void prepare(Uniform& uniform, double a, double v, double z, double sv = 0, double sz = 0) {
+    if (sv) v += sv * normals.next(uniform);
+    if (sz) z += sz * (uniform() - .5);
     if (!std::isfinite(a * v)) throw std::overflow_error("scaled drift is too large");
     proposal = detail::ExitProposal(z, a * v);
     scale = a * a;
   }
 
-  double draw(int &response, double t0, double st0 = 0) {
-    if (st0) t0 += st0 * unif_rand();
-    return t0 + scale * proposal.sample(response, normals);
+  template<class Uniform>
+  double draw(Uniform& uniform, int &response, double t0, double st0 = 0) {
+    if (st0) t0 += st0 * uniform();
+    return t0 + scale * proposal.sample(response, normals, uniform);
   }
 };
 } // namespace rogr

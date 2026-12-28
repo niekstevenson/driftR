@@ -38,11 +38,14 @@ On rejection the simulator proposes another pair for the same trial.
 At most two proposals are needed on average, including at zero drift.
 }
 \section{C++ interface}{
-Include \code{<rogR/simulate.h>} with \code{LinkingTo: rogR}. On the main
-R thread, create a \code{rogr::Simulator} within an R RNG scope. For each
-trial call \code{sim.prepare(a, v, z, sv, sz)}, then
-\code{double rt = sim.draw(response, t0, st0)}, where \code{response} is an
-\code{int} receiving 1 or 2. Supply valid parameters. With fixed drift and
+Include \code{<rogR/simulate.h>} with \code{LinkingTo: rogR}. Create one
+\code{rogr::Simulator sim} per random stream. Supply a callable
+\code{uniform} returning independent uniform draws in (0, 1). Use
+\code{unif_rand} inside an R RNG scope on the main thread, or a worker's
+own generator for parallel simulation. For each trial call
+\code{sim.prepare(uniform, a, v, z, sv, sz)}, then
+\code{double rt = sim.draw(uniform, response, t0, st0)}, where
+\code{response} is an \code{int} receiving 1 or 2. Supply valid parameters. With fixed drift and
 starting point (\code{sv = sz = 0}), prepare once per distinct set of
 \code{a}, \code{v} and \code{z} and draw repeatedly.
 }

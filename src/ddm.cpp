@@ -239,8 +239,8 @@ extern "C" SEXP rogR_simulate(SEXP n_, SEXP a, SEXP v, SEXP t0, SEXP z, SEXP sv,
            W = range[i], H = width[i];
     if ((!shared || i == 0) && !valid_parameters(A, V, T, Z, S, W, H))
       Rcpp::stop("missing simulation parameter");
-    if (!fixed || i == 0) simulator.prepare(A, V, Z, S, W);
-    rt[i] = simulator.draw(response[i], T, H);
+    if (!fixed || i == 0) simulator.prepare(unif_rand, A, V, Z, S, W);
+    rt[i] = simulator.draw(unif_rand, response[i], T, H);
   }
   auto rows = Rcpp::List::create(Rcpp::Named("rt") = rt, Rcpp::Named("response") = response);
   rows.attr("class") = "data.frame";
