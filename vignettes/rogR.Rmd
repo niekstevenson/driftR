@@ -46,10 +46,8 @@ separation (`z = .45`, `sz = .2`), and non-decision times from .2 to .3
 seconds (`t0 = .2`, `st0 = .1`). Set any of `sv`, `sz` or `st0` to
 zero to hold that quantity constant.
 
-The **gradient** tells us how the log likelihood changes as we vary one
-parameter at a time. `ddm_gradient()` returns each trial's log likelihood
-and a matrix of derivatives, with one row per trial and one column per
-parameter.
+Some optimizers and samplers can use the gradient of the log likelihood
+to fit the model more efficiently.
 
 ```{r}
 result <- ddm_gradient(rt, choice, a = 1.4, v = .8, t0 = .2, z = .45,
@@ -58,9 +56,8 @@ sum(result$log_likelihood)
 colSums(result$gradient)
 ```
 
-The positive sum for `v` means that increasing drift slightly would improve
-the fit to these four trials. If drift differs by condition, pass one `v`
-per trial and sum the `v` column separately for each condition.
+`ddm_gradient()` returns both quantities for each trial. If drift differs
+by condition, sum the `v` column separately for each condition.
 
 ## Simulate trials
 
