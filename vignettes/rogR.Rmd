@@ -38,7 +38,7 @@ legend("topright", c("Upper", "Lower"), col = cols, lty = 1:2, lwd = 2, bty = "n
 
 ## Across-trial variability and gradients
 
-Following [Ratcliff and McKoon (2008)](https://doi.org/10.1162/neco.2008.12-06-420),
+Following [Ratcliff and Tuerlinckx (2002)](https://doi.org/10.3758/BF03196302),
 we let three quantities vary across trials. Drift rates follow a normal
 distribution with standard deviation `sv = .5`. Starting points vary
 uniformly from .35 to .55 of the boundary
