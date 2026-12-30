@@ -1,0 +1,13 @@
+---
+title: "Underlying Mathematics"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Underlying Mathematics}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, child="mathematics.md"}
+```

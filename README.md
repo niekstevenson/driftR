@@ -30,8 +30,9 @@ sum(result$log_likelihood)
 colSums(result$gradient)
 ```
 
-See `vignette("rogR")` for a worked example with variable parameters,
-timeouts and a speed comparison with WienR.
+See `vignette("rogR")` for a worked example and a speed comparison with
+WienR. `vignette("missingness")` covers missing choices, timeouts and
+truncation. `vignette("mathematics")` gives the derivations.
 
 ## Installation
 

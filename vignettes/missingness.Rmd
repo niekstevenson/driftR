@@ -1,0 +1,42 @@
+---
+title: "Missing choices, censoring and truncation"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Missing choices, censoring and truncation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Suppose a participant chose right after 410 ms on the first trial.
+On the second trial, the computer recorded a response after 520 ms
+but lost the choice. On the third, the participant missed the 800 ms
+deadline.
+
+```{r}
+library(rogR)
+
+ddm_likelihood(rt = c(.41, .52, NA),
+               response = c("upper", NA, NA),
+               a = 1.4, v = .8, t0 = .2, z = .5,
+               UC = .8, missingness = c(NA, NA, 2))
+```
+
+**Missing choice.** On trial two, `response = NA` tells rogR to add the
+densities for left and right at 520 ms. The `missingness` argument
+describes the response **time**, so it stays `NA` on both trials with
+recorded times.
+
+**Censoring.** We kept trial three and know only that the response time
+exceeded 800 ms. With `rt = NA` and `missingness = 2`, rogR returns the
+probability of responding after `UC`, about 24% here. Use `1` for a time
+below `LC` and `3` if the time fell outside the two limits but you don't
+know on which side. Keep the choice in `response` whenever you know it.
+
+**Truncation.** Suppose instead that the experiment discarded all trials
+above 800 ms. Omit trial three and set `UT = .8` for the remaining trials.
+rogR divides each density by the probability of responding within 800 ms,
+across both choices. If the experiment also discarded responses below
+250 ms, add `LT = .25` to condition on the retained window.
+
+`ddm_gradient()` accepts the same arguments and includes these adjustments
+in the log likelihood and its derivatives.

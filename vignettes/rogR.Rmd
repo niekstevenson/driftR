@@ -36,6 +36,9 @@ matplot(time, cbind(density("upper"), density("lower")), type = "l",
 legend("topright", c("Upper", "Lower"), col = cols, lty = 1:2, lwd = 2, bty = "n")
 ```
 
+For trials with incomplete records or time limits, see
+[Missing choices, censoring and truncation](missingness.html).
+
 ## Across-trial variability and gradients
 
 Following [Ratcliff and Tuerlinckx (2002)](https://doi.org/10.3758/BF03196302),
@@ -88,38 +91,31 @@ sum(ddm_likelihood(x$rt, x$response, 1.4, v, .2, .5, .5, .2, .1, log = TRUE))
 The simulator proposes a boundary and the time to reach it in isolation.
 For nonzero drift it draws this time from an inverse Gaussian distribution
 using the method of [Michael, Schucany and Haas (1976)](https://doi.org/10.1080/00031305.1976.10479147).
-Adapting the rejection approach of [Drugowitsch (2016)](https://doi.org/10.1038/srep20490)
-to off-centre starts, rogR accounts for paths that hit the other boundary
-first. Rejected proposals leave the trial's drift and starting point fixed.
-
-## Incomplete observations
-
-Suppose the experiment excluded times below 250 ms. On trial two the
-choice was lost, and on trial three the participant missed an 800 ms
-deadline.
-
-```{r}
-ddm_likelihood(c(.41, .52, NA), c("upper", NA, NA),
-               a = 1.4, v = .8, t0 = .2, z = .5,
-               LT = .25, UC = .8, missingness = c(NA, NA, 2))
-```
-
-`LT` conditions all three contributions on surviving the exclusion.
-Trial two sums the two response densities. Trial three contributes the
-probability of a response after the deadline. The same arguments work
-with `ddm_gradient()`.
+Following [Drugowitsch (2016)](https://doi.org/10.1038/srep20490), rogR
+uses bounds from an alternating series to decide whether to accept a
+proposal. The proposal in rogR covers both boundaries directly, even
+for an off-centre start. After a rejection, the drift and starting point
+stay fixed for that trial.
 
 ## How rogR computes the likelihood and gradient
 
 * **Decision time.** Following [Navarro and Fuss (2009)](https://doi.org/10.1016/j.jmp.2009.02.003),
   rogR uses an image series for short decision times and a sine series for
   longer ones. Each needs fewer terms in its own time range.
+* **Fixed drift.** When both starting point and non-decision time vary,
+  rogR can average over both analytically. It uses the separation of the
+  two integrals in [Tuerlinckx (2004)](https://doi.org/10.3758/BF03206552)
+  for long times and integrates normal probabilities for short times.
 * **Variable drift and starting point.** For short decision times, rogR
   can integrate over both using moments of a truncated normal distribution
   as in [Fernandez (2026)](https://doi.org/10.2139/ssrn.7507587).
 * **Gradients.** As in [Hartmann and Klauer (2021)](https://doi.org/10.1016/j.jmp.2021.102550),
   rogR differentiates the series term by term. It then divides each
   derivative by the density to obtain the gradient of the log density.
+
+[Underlying Mathematics](mathematics.html) derives the likelihood and
+gradient for each case and explains how the simulator samples a choice
+and response time together.
 
 ## Speed and agreement with WienR
 
